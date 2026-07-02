@@ -1,0 +1,1 @@
+SELECT * FROM users WHERE email=$1 AND is_active=true;

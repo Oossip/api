@@ -1,0 +1,137 @@
+use memcache::Client;
+use tokio::time::{sleep, Duration, Instant};
+
+const WRITER_FLAG: u32 = u32::MAX;
+
+/// Async distributed read/write lock backed by Memcached
+pub struct AsyncMemcacheRwLock {
+    client: Client,
+    key: String,
+    ttl: u32,
+    max_retries: u32,
+}
+
+impl AsyncMemcacheRwLock {
+    pub fn new(client: Client, key: &str, ttl: u32, max_retries: u32) -> Self {
+        Self {
+            client,
+            key: key.to_string(),
+            ttl,
+            max_retries,
+        }
+    }
+
+    /// Acquire a read lock with optional timeout
+    pub async fn read(&self, timeout: Duration) -> Result<ReadGuard<'_>, String> {
+        let start = Instant::now();
+        while start.elapsed() < timeout {
+            let (current_val, cas) = self.client.gets::<u32>(&[&self.key]).unwrap_or((0, 0));
+            if current_val != WRITER_FLAG {
+                let new_val = current_val + 1;
+                if self.client.cas(&self.key, new_val, cas, self.ttl).is_ok() {
+                    return Ok(ReadGuard { lock: self });
+                }
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+        Err("Timeout while acquiring read lock".into())
+    }
+
+    /// Acquire a write lock with optional timeout
+    pub async fn write(&self, timeout: Duration) -> Result<WriteGuard<'_>, String> {
+        let start = Instant::now();
+        while start.elapsed() < timeout {
+            let (current_val, cas) = self.client.gets::<u32>(&self.key).unwrap_or((0, 0));
+            if current_val == 0 {
+                if self.client.cas(&self.key, WRITER_FLAG, cas, self.ttl).is_ok() {
+                    return Ok(WriteGuard { lock: self });
+                }
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+        Err("Timeout while acquiring write lock".into())
+    }
+
+    /// Internal release for read lock
+    async fn release_read(&self) {
+        loop {
+            let (current_val, cas) = self.client.gets::<u32>(&self.key).unwrap_or((0, 0));
+            if current_val > 0 && current_val != WRITER_FLAG {
+                let _ = self.client.cas(&self.key, current_val - 1, cas, self.ttl);
+                break;
+            } else {
+                break;
+            }
+        }
+    }
+
+    /// Internal release for write lock
+    async fn release_write(&self) {
+        loop {
+            let (current_val, cas) = self.client.gets::<u32>(&self.key).unwrap_or((0, 0));
+            if current_val == WRITER_FLAG {
+                let _ = self.client.cas(&self.key, 0, cas, self.ttl);
+                break;
+            } else {
+                break;
+            }
+        }
+    }
+}
+
+/// RAII guard for read lock
+pub struct ReadGuard<'a> {
+    lock: &'a AsyncMemcacheRwLock,
+}
+
+impl<'a> Drop for ReadGuard<'a> {
+    fn drop(&mut self) {
+        let lock = self.lock;
+        tokio::spawn(async move {
+            lock.release_read().await;
+        });
+    }
+}
+
+/// RAII guard for write lock
+pub struct WriteGuard<'a> {
+    lock: &'a AsyncMemcacheRwLock,
+}
+
+impl<'a> Drop for WriteGuard<'a> {
+    fn drop(&mut self) {
+        let lock = self.lock;
+        tokio::spawn(async move {
+            lock.release_write().await;
+        });
+    }
+}
+
+/* #[tokio::main]
+async fn main() {
+    let client = Client::connect("memcache://127.0.0.1:11211").unwrap();
+    let lock = AsyncMemcacheRwLock::new(client, "distributed_lock", 30, 10);
+
+    let timeout = Duration::from_secs(5);
+
+    // --- READ LOCK ---
+    match lock.read(timeout).await {
+        Ok(_guard) => {
+            println!("Acquired async read lock");
+            sleep(Duration::from_secs(2)).await;
+        }
+        Err(e) => println!("Failed to acquire read lock: {}", e),
+    }
+    println!("Read lock released automatically when guard dropped");
+
+    // --- WRITE LOCK ---
+    match lock.write(timeout).await {
+        Ok(_guard) => {
+            println!("Acquired async write lock");
+            sleep(Duration::from_secs(2)).await;
+        }
+        Err(e) => println!("Failed to acquire write lock: {}", e),
+    }
+    println!("Write lock released automatically when guard dropped");
+}
+ */

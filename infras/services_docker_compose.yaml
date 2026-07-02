@@ -1,0 +1,31 @@
+services:
+
+  memcached:
+    image: memcached:latest
+    container_name: ossip-memcached
+    ports:
+      - "11211:11211"
+    command: ["memcached", "-m", "128"] # Allocate 128MB of memory
+    restart: always
+
+  memcachedadmin:
+    image: alphayax/phpmemcachedadmin:latest
+    container_name: ossip-memcached-admin
+    restart: unless-stopped
+    depends_on:
+      - memcached
+    ports:
+      - "8081:80"
+    environment:
+      - MEMCACHED_HOST=memcached
+      - MEMCACHED_PORT=11211
+    volumes:
+      - ./docker_data/phpmemcacheadmin.config.php:/var/www/html/Config/Memcache.php 
+
+  mailhog:
+    image: mailhog/mailhog
+    container_name: ossip-mailhog
+    ports:
+      - '8025:8025' # Web UI
+      - '1025:1025' # SMTP
+

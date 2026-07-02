@@ -1,0 +1,72 @@
+[] CRITICAL Test Recurrent Pricing
+[] Add subscription cancel
+
+Adding async-stripe v0.41.0 to dependencies
+             Features:
+             + billing
+             + checkout
+             + chrono
+             + connect
+             + events
+             + fraud
+             + full
+             + hex
+             + hmac
+             + issuing
+             + orders
+             + products
+             + sha2
+             + sigma
+             + stream
+             + tax-calculation
+             + terminal
+             + uuid
+             + webhook-endpoints
+             + webhook-events
+             20 deactivated features
+
+# Starter Plan
+app_starter
+
+
+stripe login
+stripe listen --forward-to localhost:4242/webhook
+ 
+stripe listen --forward-to localhost:8080/payments/webhook
+
+---- Paid payload
+{
+  "id": "evt_1SrNCYR2RvGW4zflcinoZ75H",
+  "object": "event",
+  "api_version": "2025-12-15.clover",
+  "created": 1768847362,
+  "data": {
+    "object": {
+      "id": "inpay_1SrNBhR2RvGW4zfl8RrZVRsC",
+      "object": "invoice_payment",
+      "amount_paid": 1099,
+      "amount_requested": 1099,
+      "created": 1768847307,
+      "currency": "usd",
+      "invoice": "in_1SrNBfR2RvGW4zflfehEYFmr",
+      "is_default": true,
+      "livemode": false,
+      "payment": {
+        "payment_intent": "pi_3SrNBfR2RvGW4zfl2H3GL1rZ",
+        "type": "payment_intent"
+      },
+      "status": "paid",
+      "status_transitions": {
+        "canceled_at": null,
+        "paid_at": 1768847307
+      }
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 2,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "invoice_payment.paid"
+}

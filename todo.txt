@@ -1,0 +1,11 @@
+--- Critical
+[] In operation create task service validate the payload content base on the operation lookup key
+[] Very Critical Review the app state clone for all functions (Reaaly need to clone each time ? or increment the counter)
+
+---
+[] Add error handler to handler error message "Failed to deserialize the JSON body into the target type: missing field `password` at line 3 column 1"
+[] Role based access middleware
+[] Revoke refresh access tokens
+
+--- Performance deals
+[] // TODO: cache this constant operation, subscription plan , fnd by id, by name, etc...

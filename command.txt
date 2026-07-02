@@ -1,0 +1,38 @@
+cargo watch -q -c -w apps/api/src/ -x run
+cargo watch -q -c -w apps/api/src/ -x "run --bin api"
+RUST_BACKTRACE=1 cargo watch -q -c -w apps/worker_operate/src/ -x "run --bin worker_operate"
+
+https://googlechromelabs.github.io/chrome-for-testing/
+You must have same versions
+Unable to create WebDriver session:     
+    Status: 500
+    Additional info:
+        session not created: This version of ChromeDriver only supports Chrome version 145
+        Current browser version is 143.0.7499.192 with binary path /opt/google/chrome/chrome
+        Error: session not created
+
+https://storage.googleapis.com/chrome-for-testing-public/145.0.7632.26/linux64/chromedriver-linux64.zip
+Local version: 144.0.7559.109
+# Example commands (adjust version number and paths as necessary)
+unzip chromedriver_linux64.zip
+chmod +x chromedriver
+sudo mv chromedriver /usr/bin/chromedriver # or /usr/local/bin/chromedriver
+
+
+-----
+
+sudo apt-get install unzip
+wget -N http://chromedriver.storage.googleapis.com/2.10/chromedriver_linux64.zip -P ~/Downloads
+unzip ~/Downloads/chromedriver_linux64.zip -d ~/Downloads
+chmod +x ~/Downloads/chromedriver
+sudo mv -f ~/Downloads/chromedriver /usr/local/share/chromedriver
+Change the directory to /usr/bin/chromedriver
+sudo ln -s /usr/local/share/chromedriver /usr/local/bin/chromedriver
+sudo ln -s /usr/local/share/chromedriver /usr/bin/chromedriver
+Now run the script and add the following in the environment file.
+
+sudo chmod +x chrome_driver/chrome-linux64/
+sudo mv chrome_driver/chrome-linux64/ /usr/local/share/chromdriver
+unzip chrome-linux64.zip.1 -d chrome_driver
+sudo ln -s /usr/local/share/chromedriver /usr/bin/chromedriver
+xampy@ThinkPad-E14-Gen-5:~$ sudo ln -s /usr/local/share/chromedriver /usr/local/bin/chromedriver

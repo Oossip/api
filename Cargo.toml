@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["apps/api", "apps/worker_operate", "libs/ai", "libs/appcore", "libs/auth", "libs/browser", "libs/subs"]
+
+[workspace.dependencies]
+# Database
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "macros", "uuid", "chrono"] }
+
+# Cache
+memcache = "0.19.0"
+
+# Mail
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls-tls"] }
+
+# JWT handling
+jsonwebtoken = "9"
+
+# Web framework
+axum = { version = "0.7", features = ["macros"] }
+axum-extra = { version = "0.9", features = ["typed-header"] }
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.4", features = ["timeout", "limit"] }
+tower-http = { version = "0.5", features = [
+    "cors",
+    "trace",
+    "compression-gzip",
+    "request-id",
+    "timeout",
+] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Validation
+validator = { version = "0.16", features = ["derive"] }
+
+# Error handling
+thiserror = "1"
+anyhow = "1"
+
+# Observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Password hashing
+argon2 = "0.5"
+rand = "0.8"
+
+# Utilities
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+dotenv = "0.15.0"
+dashmap ="5"
+firo_logger = { version="1.1.2" }
+

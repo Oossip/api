@@ -1,0 +1,130 @@
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use memcache::Client;
+    use tokio::time::{sleep, Duration};
+    use std::sync::Arc;
+    use tokio::task;
+
+    fn get_client() -> Client {
+        Client::connect("memcache://127.0.0.1:11211").unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_multiple_readers() {
+        let client = get_client();
+        let lock = Arc::new(AsyncMemcacheRwLock::new(client, "test_readers", 10, 10));
+
+        let mut handles = vec![];
+        for _ in 0..5 {
+            let lock_clone = lock.clone();
+            handles.push(task::spawn(async move {
+                let _guard = lock_clone.read(Duration::from_secs(2)).await.unwrap();
+                sleep(Duration::from_millis(100)).await;
+            }));
+        }
+
+        for h in handles {
+            h.await.unwrap();
+        }
+
+        // After all readers released, the lock value should be 0
+        let val: u32 = lock.client.get(&lock.key).unwrap_or(Some(0)).unwrap_or(0);
+        assert_eq!(val, 0, "Lock should be fully released after all readers");
+    }
+
+    #[tokio::test]
+    async fn test_writer_blocks_readers() {
+        let client = get_client();
+        let lock = Arc::new(AsyncMemcacheRwLock::new(client, "test_writer_block", 10, 10));
+
+        // Acquire write lock
+        let write_lock = lock.write(Duration::from_secs(2)).await.unwrap();
+
+        // Try acquiring read lock in another task (should timeout)
+        let lock_clone = lock.clone();
+        let read_result = task::spawn(async move {
+            lock_clone.read(Duration::from_millis(500)).await
+        })
+        .await
+        .unwrap();
+
+        assert!(read_result.is_err(), "Reader should be blocked by writer");
+
+        drop(write_lock); // release write lock
+
+        // Now reader should succeed
+        let _reader_guard = lock.read(Duration::from_secs(2)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_readers_block_writer() {
+        let client = get_client();
+        let lock = Arc::new(AsyncMemcacheRwLock::new(client, "test_readers_block", 10, 10));
+
+        // Acquire multiple readers
+        let r1 = lock.read(Duration::from_secs(2)).await.unwrap();
+        let r2 = lock.read(Duration::from_secs(2)).await.unwrap();
+
+        // Try acquiring write lock (should timeout)
+        let lock_clone = lock.clone();
+        let write_result = task::spawn(async move {
+            lock_clone.write(Duration::from_millis(500)).await
+        })
+        .await
+        .unwrap();
+
+        assert!(write_result.is_err(), "Writer should be blocked by readers");
+
+        drop(r1);
+        drop(r2);
+
+        // Now writer should succeed
+        let _writer_guard = lock.write(Duration::from_secs(2)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_timeout_behavior() {
+        let client = get_client();
+        let lock = Arc::new(AsyncMemcacheRwLock::new(client, "test_timeout", 10, 10));
+
+        // Acquire a writer lock
+        let _writer_guard = lock.write(Duration::from_secs(2)).await.unwrap();
+
+        // Try acquiring write lock with short timeout
+        let lock_clone = lock.clone();
+        let write_result = task::spawn(async move {
+            lock_clone.write(Duration::from_millis(200)).await
+        })
+        .await
+        .unwrap();
+
+        assert!(write_result.is_err(), "Should timeout when writer cannot acquire lock");
+
+        // Try acquiring read lock with short timeout
+        let lock_clone = lock.clone();
+        let read_result = task::spawn(async move {
+            lock_clone.read(Duration::from_millis(200)).await
+        })
+        .await
+        .unwrap();
+
+        assert!(read_result.is_err(), "Should timeout when reader cannot acquire lock");
+    }
+
+    #[tokio::test]
+    async fn test_raii_release() {
+        let client = get_client();
+        let lock = Arc::new(AsyncMemcacheRwLock::new(client, "test_raii", 10, 10));
+
+        {
+            let _read_guard = lock.read(Duration::from_secs(2)).await.unwrap();
+            let val: u32 = lock.client.get(&lock.key).unwrap_or(Some(0)).unwrap_or(0);
+            assert!(val > 0, "Lock value should increment while read guard exists");
+        }
+
+        sleep(Duration::from_millis(100)).await; // Wait for async drop to release
+        let val: u32 = lock.client.get(&lock.key).unwrap_or(Some(0)).unwrap_or(0);
+        assert_eq!(val, 0, "Lock should be released automatically after drop");
+    }
+}

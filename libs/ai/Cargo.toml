@@ -1,0 +1,52 @@
+[package]
+name = "appai"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Database
+sqlx = { workspace = true }
+
+# JWT handling
+jsonwebtoken = { workspace = true }
+
+# Web framework
+axum = { workspace = true }
+axum-extra = { workspace = true }
+tokio = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true }
+
+# Serialization
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# Validation
+validator = { workspace = true }
+
+# Error handling
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+
+# Observability
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+# Password hashing
+argon2 = { workspace = true }
+rand = { workspace = true }
+
+# Utilities
+uuid = { workspace = true }
+chrono = { workspace = true }
+dotenv = { workspace = true }
+dashmap = { workspace = true }
+
+
+# Workspace
+appcore ={ path = "../../libs/appcore"}
+
+# Self
+futures-util = "0.3.31"
+futures = "0.3.31"
+chat-gpt-lib-rs = "0.6.7"
